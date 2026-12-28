@@ -1,0 +1,36 @@
+name: Build IPA
+on: workflow_dispatch
+jobs:
+  ios:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+      - name: Unzip project
+        run: unzip -o game.zip -d project
+      - name: Install Godot
+        run: |
+          base=https://github.com/godotengine/godot/releases/download/4.3-stable
+          curl -fLO $base/Godot_v4.3-stable_macos.universal.zip
+          curl -fLO $base/Godot_v4.3-stable_export_templates.tpz
+          unzip -q Godot_v4.3-stable_macos.universal.zip
+          dir="$HOME/Library/Application Support/Godot/export_templates/4.3.stable"
+          mkdir -p "$dir"
+          unzip -q -j Godot_v4.3-stable_export_templates.tpz -d "$dir"
+      - name: Export Xcode project
+        run: |
+          godot="$PWD/Godot.app/Contents/MacOS/Godot"
+          cd project
+          mkdir -p build
+          "$godot" --headless --import
+          "$godot" --headless --export-release "iOS" build/game.ipa
+      - name: Build unsigned IPA
+        run: |
+          cd project/build
+          xcodebuild -project game.xcodeproj -scheme game -configuration Release -sdk iphoneos -derivedDataPath dd CODE_SIGNING_ALLOWED=NO build
+          mkdir Payload
+          cp -R dd/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qr LaibatAlArab.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: LaibatAlArab-IPA
+          path: project/build/LaibatAlArab.ipa
